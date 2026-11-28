@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {calendarRows,footerOf,emptyDetails} from '../lib/calendar.mjs';
+test('January 2026 begins Thursday',()=>assert.deepEqual(calendarRows(2026,0)[0],[null,null,null,null,1,2,3]));
+test('January 2027 begins Friday',()=>assert.deepEqual(calendarRows(2027,0)[0],[null,null,null,null,null,1,2]));
+test('all dates present for every month in 2027',()=>{for(let m=0;m<12;m++){const actual=calendarRows(2027,m).flat().filter(Boolean);const n=new Date(Date.UTC(2027,m+1,0)).getUTCDate();assert.deepEqual(actual,Array.from({length:n},(_,i)=>i+1))}});
+test('leap year',()=>assert.equal(calendarRows(2028,1).flat().filter(Boolean).length,29));
+test('footer defaults to centre and can switch to school',()=>{const d={...emptyDetails,centerName:'Centre',address:'A',phone:'123',schoolName:'School',schoolAddress:'B',schoolPhone:'456'};assert.equal(footerOf(d).name,'Centre');assert.equal(footerOf({...d,footerMode:'school'}).name,'School');assert.equal(footerOf({...d,footerMode:'school',schoolName:''}).name,'Centre')});
