@@ -9,3 +9,6 @@ WhatsApp requires opt-in and an approved template with one body variable (centre
 
 ## WhatsApp sending options
 WA Link opens WhatsApp or WhatsApp Web with the recipient and private calendar URL pre-filled; the administrator reviews and sends manually. No Cloud API credentials required. WA API sends the approved template via Cloud API after confirmation and records API acceptance (not delivery). WA Link does not record delivery or send status. Only contact opted-in recipients.
+
+## Footer and language
+Each centre can save up to ten school entries, choose one or all, reuse centre details, or leave the footer blank. Existing single-school records migrate on read. English/Hindi selector controls editor labels and calendar month/day labels; customer-entered Unicode text is preserved (no automatic translation or transliteration). Use the device's Hindi keyboard. Header and footer text are measured and scaled to their available space, with bundled Devanagari font. Selecting many schools may make print text small; preview before printing.

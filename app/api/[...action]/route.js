@@ -3,7 +3,7 @@ import {ObjectId} from 'mongodb';
 import ExcelJS from 'exceljs';
 import {Readable} from 'node:stream';
 import {centers,customer,linkToken,adminCookie,isAdmin,equal,publicOrigin,year} from '../../../lib/server.mjs';
-import {emptyDetails} from '../../../lib/calendar.mjs';
+import {emptyDetails,normalizeDetails,MAX_SCHOOLS} from '../../../lib/calendar.mjs';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const reply=(data,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
@@ -11,8 +11,23 @@ const fail=(error,status=400)=>reply({error},status);
 const clean=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
 const phone=v=>{let n=String(v??'').replace(/\D/g,'');if(n.length===10)n='91'+n;return /^[1-9]\d{7,14}$/.test(n)?n:''};
 const baseline=source=>({...emptyDetails,centerName:source.name,address:source.address,phone:source.phone});
-function details(doc){return {...baseline(doc.source),...(doc.details||{})}}
-function validated(body){const d={...emptyDetails};for(const [key,max] of Object.entries({centerName:100,address:180,phone:60,schoolName:100,schoolAddress:180,schoolPhone:60}))d[key]=clean(body[key],max);if(!d.centerName)throw Error('Centre name is required.');d.footerMode=body.footerMode==='school'?'school':'center';if(d.footerMode==='school'&&!d.schoolName)throw Error('Enter a school name or use centre details.');if(body.logo){if(typeof body.logo!=='string'||body.logo.length>700000||!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(body.logo))throw Error('Invalid logo or logo too large.');d.logo=body.logo}return d}
+function details(doc){return normalizeDetails({...baseline(doc.source),...(doc.details||{})})}
+function validated(body){
+ if(!body||typeof body!=='object'||Array.isArray(body))throw Error('Invalid details.');
+ const d={...emptyDetails};
+ for(const [key,max] of Object.entries({centerName:100,address:180,phone:60}))d[key]=clean(body[key],max);
+ if(!d.centerName)throw Error('Centre name is required.');
+ d.language=body.language==='hi'?'hi':'en';
+ d.footerMode=['school','blank'].includes(body.footerMode)?body.footerMode:'center';
+ const input=normalizeDetails(body);
+ if(Array.isArray(body.schools)&&body.schools.length>MAX_SCHOOLS)throw Error('A maximum of '+MAX_SCHOOLS+' schools can be saved.');
+ d.schools=input.schools.map(s=>({name:clean(s.name,140),address:clean(s.address,180),phone:clean(s.phone,60)}));
+ if(d.schools.some(s=>!s.name))throw Error('Enter a name for every school or remove empty school entries.');
+ d.schoolSelection=input.schoolSelection;
+ if(d.footerMode==='school'&&!d.schools.length)throw Error('Add a school or select blank footer.');
+ if(body.logo){if(typeof body.logo!=='string'||body.logo.length>700000||!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(body.logo))throw Error('Invalid logo or logo too large.');d.logo=body.logo}
+ return d;
+}
 function rowText(cell){return String(cell?.text??'').trim()}
 function header(s){return s.toLowerCase().replace(/[^a-z0-9]/g,'')}
 const aliases={name:['centrename','centername','title','titlename','name','alcname','institute','institutename'],phone:['phone','phoneno','phonenumber','mobile','mobileno','mobile number','whatsapp','whatsappnumber','contactnumber','contactno'].map(header),code:['centrecode','centercode','alccode','code','id'],address:['address','centreaddress','centeraddress','adress']};

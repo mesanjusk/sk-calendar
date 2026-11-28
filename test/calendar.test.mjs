@@ -1,6 +1,13 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {calendarRows,footerOf,emptyDetails} from '../lib/calendar.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {calendarRows,footerEntries,emptyDetails,normalizeDetails,removeSchool} from '../lib/calendar.mjs';
 test('January 2026 begins Thursday',()=>assert.deepEqual(calendarRows(2026,0)[0],[null,null,null,null,1,2,3]));
 test('January 2027 begins Friday',()=>assert.deepEqual(calendarRows(2027,0)[0],[null,null,null,null,null,1,2]));
 test('all dates present for every month in 2027',()=>{for(let m=0;m<12;m++){const actual=calendarRows(2027,m).flat().filter(Boolean);const n=new Date(Date.UTC(2027,m+1,0)).getUTCDate();assert.deepEqual(actual,Array.from({length:n},(_,i)=>i+1))}});
 test('leap year',()=>assert.equal(calendarRows(2028,1).flat().filter(Boolean).length,29));
-test('footer defaults to centre and can switch to school',()=>{const d={...emptyDetails,centerName:'Centre',address:'A',phone:'123',schoolName:'School',schoolAddress:'B',schoolPhone:'456'};assert.equal(footerOf(d).name,'Centre');assert.equal(footerOf({...d,footerMode:'school'}).name,'School');assert.equal(footerOf({...d,footerMode:'school',schoolName:''}).name,'Centre')});
+
+const d={...emptyDetails,centerName:'Centre',address:'A',phone:'123',schools:[{name:'विद्यालय एक',address:'B',phone:'456'},{name:'Second School',address:'C',phone:'789'}]};
+test('centre footer remains the default',()=>assert.equal(footerEntries(d)[0].name,'Centre'));
+test('blank footer has no text',()=>assert.deepEqual(footerEntries({...d,footerMode:'blank'}),[]));
+test('choose one school or all schools',()=>{assert.equal(footerEntries({...d,footerMode:'school',schoolSelection:'1'})[0].name,'Second School');assert.equal(footerEntries({...d,footerMode:'school',schoolSelection:'all'}).length,2)});
+test('legacy single school saved records migrate',()=>assert.deepEqual(footerEntries({footerMode:'school',schoolName:'Old School',schoolAddress:'X',schoolPhone:'Y'}),[{name:'Old School',address:'X',phone:'Y'}]));
+test('removal keeps selected school when preceding entry is removed',()=>{const x=removeSchool({...d,footerMode:'school',schoolSelection:'1'},0);assert.equal(footerEntries(x)[0].name,'Second School')});
+test('Hindi data and language preserved',()=>{const x=normalizeDetails({...d,language:'hi',centerName:'ज्ञान केंद्र'});assert.equal(x.language,'hi');assert.equal(x.centerName,'ज्ञान केंद्र');assert.equal(x.schools[0].name,'विद्यालय एक')});
