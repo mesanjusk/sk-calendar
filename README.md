@@ -31,3 +31,6 @@ The existing customer link opens a chooser. Table uses the legacy saved details 
 
 ## Customer ordering and price management
 Admin /admin/orders manages fixed quantity packages and records order requests. Customer checkout validates live prices server-side, stores a snapshot of the saved calendar details and quoted packages, and offers a pre-filled WhatsApp message to 919372333633. Requests are not proof of WhatsApp delivery or payment. One package can be chosen per centre/school; editing personalisation clears the selection. Customer UI stays English; header/footer name languages can be chosen independently in editing dialogs. Dates, addresses and phone numbers remain unchanged. Centre deletion requires explicit admin confirmation; prior order records are retained, and the old private link no longer works.
+
+## Admin workspace navigation
+The admin home has an overview and centre directory, with dedicated Table and Wall product navigation for artwork, print setup, and price/order filtering. Table duplex remains its own section. Wall defaults to portrait one-up sheets; actual finished dimensions and artwork are configurable using the existing print controls. No production data is changed by this UI update.
