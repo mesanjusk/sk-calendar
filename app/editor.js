@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {calendarRows,months,hindiMonths,weekdays,hindiWeekdays,emptyDetails,emptySchool,normalizeDetails,footerEntries,removeSchool,MAX_SCHOOLS,headerEntries,removeHeader,MAX_HEADERS,emptyHeader,localized,monthLabels,dayLabels} from '../lib/calendar.mjs';
+import {sideLabels,formatLabel} from '../lib/formats.mjs';
 const join=(a,b)=>[a,b].filter(Boolean).join(' • ');
 const t=(hi,en,hindi)=>hi?hindi:en;
 function FitBlock({className,children,maxFactor,fitKey}){
@@ -23,7 +24,8 @@ function FitBlock({className,children,maxFactor,fitKey}){
  },[fitKey,maxFactor]);
  return <div ref={box} className={className+' fit-box'}><div ref={inner} className="fit-inner">{children}</div></div>;
 }
-export function Preview({d,year,month,artwork=null,type='table'}){
+export function Preview({d,year,month,artwork=null,type='table',format='6'}){
+ if(format==='3'&&!artwork)return <div className={'calendar '+(type==='wall'?'wall-calendar':'')} style={{display:'grid',placeItems:'center'}}>Artwork not uploaded</div>;
  const h=headerEntries(d),f=footerEntries(d),rows=calendarRows(year,month),hi=d.language==='hi';
  return <div className={"calendar"+(type==="wall"?" wall-calendar":"")+(artwork&&artwork.mode!=="panel"?" artwork-template":"")+(artwork?.mode==="complete"?" artwork-complete":"")} lang={d.language}>
  {artwork&&artwork.mode!=="panel"&&<img className="uploaded-template" src={artwork.url} alt="Calendar artwork"/>}
@@ -44,22 +46,24 @@ const mrLabels={
 };
 function putTranslation(entry,lang,key,value){return {...entry,translations:{...entry.translations,[lang]:{...entry.translations?.[lang],[key]:value}}}}
 export default function Editor({token}){
- const [type,setType]=useState('');
- if(!type)return <main className="shell customer-editor"><header className="apphead"><div><small>SK DIGITAL · CALENDAR</small><h1>Choose your calendar</h1><p>कॅलेंडर निवडा / कैलेंडर चुनें</p></div></header><div className="calendar-choices">{[['table','Table Calendar','टेबल कॅलेंडर'],['wall','Wall Calendar','वॉल कॅलेंडर']].map(([key,title,local])=><button className="calendar-choice" key={key} onClick={()=>setType(key)}><div className={'choice-icon '+key}><span>CALENDAR</span><div>{Array.from({length:21},(_,i)=><i key={i}/>)}</div></div><strong>{title}</strong><small>{local}</small><span>Personalise →</span></button>)}</div></main>;
- return <CalendarEditor key={type} token={token} type={type} onBack={()=>setType('')}/>;
+ const [type,setType]=useState(''),[format,setFormat]=useState(''),[options,setOptions]=useState(null),[error,setError]=useState('');
+ useEffect(()=>{request('customer/formats',{token}).then(x=>setOptions(x.formats)).catch(e=>setError(e.message))},[token]);
+ if(!options)return <main className="shell customer-editor"><h1>SK Calendar</h1><p>{error||'Loading available designs…'}</p></main>;
+ if(type&&format)return <CalendarEditor key={type+format} token={token} type={type} format={format} onBack={()=>setFormat('')}/>;
+ return <main className="shell customer-editor"><header className="apphead"><div><small>SK DIGITAL · CALENDAR</small><h1>{type?'Choose your design format':'Choose your calendar'}</h1><p>{type?'Only approved designs are available.':'Personalised calendars for your centre and schools.'}</p></div>{type&&<button className="secondary" onClick={()=>setType('')}>← Back</button>}</header>
+ {!options.length?<section className="panel"><h2>New designs coming soon</h2><p>SK Digital has not yet published a calendar design for your centre.</p></section>:<div className="calendar-choices">{type?options.filter(o=>o.type===type).map(o=><button key={o.format} className="calendar-choice" onClick={()=>setFormat(o.format)}><div className={'choice-icon '+type}><span>{o.format} PAGES</span><div>{Array.from({length:21},(_,i)=><i key={i}/>)}</div></div><strong>{formatLabel(o.format)}</strong><small>{o.format==='3'?'6 sides · 2 months per side':'12 sides · 1 month per side'}</small><span>Personalise →</span></button>):['table','wall'].filter(key=>options.some(o=>o.type===key)).map(key=><button key={key} className="calendar-choice" onClick={()=>setType(key)}><div className={'choice-icon '+key}><span>CALENDAR</span><div>{Array.from({length:21},(_,i)=><i key={i}/>)}</div></div><strong>{key==='table'?'Table Calendar':'Wall Calendar'}</strong><span>Choose design →</span></button>)}</div>}</main>;
 }
-
 const money=n=>'₹'+Number(n).toLocaleString('en-IN');
 const languageOptions=<><option value="en">English</option><option value="hi">हिन्दी</option><option value="mr">मराठी</option></>;
-function CalendarEditor({token,type,onBack}){
+function CalendarEditor({token,type,format,onBack}){
  const [d,setD]=useState(emptyDetails),[year,setYear]=useState(2027),[month,setMonth]=useState(0),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[artwork,setArtwork]=useState(null),[prices,setPrices]=useState([]),[cart,setCart]=useState({}),[modal,setModal]=useState(''),[draft,setDraft]=useState(null),[editStatus,setEditStatus]=useState(''),[order,setOrder]=useState(null);
  const touch=useRef(null),dialog=useRef(null);
- const route='customer?type='+type;
+ const route='customer?type='+type+'&format='+format;const labels=sideLabels(format);
  const title=type==='wall'?'Wall Calendar':'Table Calendar';
  useEffect(()=>{let active=true;Promise.all([request(route,{token}),request('customer/prices',{token})]).then(([x,p])=>{if(!active)return;setD(normalizeDetails(x.details));setYear(x.year);setPrices(p.prices.filter(v=>v.type===type).sort((a,b)=>a.qty-b.qty));setReady(true)}).catch(e=>{if(active)setStatus(e.message)});return()=>{active=false}},[token,type]);
- useEffect(()=>{let active=true,url;setArtwork(null);getArtwork('customer/artwork?month='+month+'&type='+type,{token}).then(a=>{if(!a)return;url=a.url;if(active)setArtwork(a);else URL.revokeObjectURL(url)}).catch(()=>{});return()=>{active=false;if(url)URL.revokeObjectURL(url)}},[token,type,month]);
+ useEffect(()=>{let active=true,url;setArtwork(null);getArtwork('customer/artwork?month='+month+'&type='+type+'&format='+format,{token}).then(a=>{if(!a)return;url=a.url;if(active)setArtwork(a);else URL.revokeObjectURL(url)}).catch(()=>{});return()=>{active=false;if(url)URL.revokeObjectURL(url)}},[token,type,month]);
  useEffect(()=>{if(modal&&!dialog.current?.open)dialog.current?.showModal();if(!modal&&dialog.current?.open)dialog.current.close()},[modal]);
- const step=delta=>setMonth(m=>(m+delta+12)%12);
+ const step=delta=>setMonth(m=>(m+delta+labels.length)%labels.length);
  const open=kind=>{setDraft(structuredClone(d));setEditStatus('');setModal(kind)};
  const close=()=>{if(!busy){setModal('');setDraft(null)}};
  const update=(k,v)=>setDraft(old=>({...old,[k]:v}));
@@ -83,13 +87,13 @@ function CalendarEditor({token,type,onBack}){
  const targets=[{key:'centre',name:d.centerName||'My centre'},...d.schools.map((v,i)=>({key:String(i),name:localized(v,'name',d.footerLanguage||'en')||v.name}))];
  const lines=targets.flatMap(t=>{const slab=prices.find(p=>p.id===cart[t.key]);return slab?[{target:t.key,name:t.name,slabId:slab.id,expectedPrice:slab.price,expectedQty:slab.qty}]:[]});
  const total=lines.reduce((a,b)=>a+b.expectedPrice,0),pieces=lines.reduce((a,b)=>a+b.expectedQty,0);
- async function checkout(){if(!lines.length||busy)return;setBusy(true);setStatus('');try{const result=await request('customer/order',{token,method:'POST',body:{type,lines:lines.map(({target,slabId,expectedPrice,expectedQty})=>({target,slabId,expectedPrice,expectedQty}))}});setOrder(result);setStatus('Order request saved. If WhatsApp does not open, use the link below.');window.location.assign(result.url)}catch(e){setStatus(e.message);try{const x=await request('customer/prices',{token});setPrices(x.prices.filter(v=>v.type===type).sort((a,b)=>a.qty-b.qty));setCart({})}catch{}}finally{setBusy(false)}}
+ async function checkout(){if(!lines.length||busy)return;setBusy(true);setStatus('');try{const result=await request('customer/order',{token,method:'POST',body:{type,format,lines:lines.map(({target,slabId,expectedPrice,expectedQty})=>({target,slabId,expectedPrice,expectedQty}))}});setOrder(result);setStatus('Order request saved. If WhatsApp does not open, use the link below.');window.location.assign(result.url)}catch(e){setStatus(e.message);try{const x=await request('customer/prices',{token});setPrices(x.prices.filter(v=>v.type===type).sort((a,b)=>a.qty-b.qty));setCart({})}catch{}}finally{setBusy(false)}}
  if(!ready)return <main className="shell"><h1>SK Calendar</h1><p role="status">{status||'Loading your calendar…'}</p><button className="secondary" onClick={onBack}>Back</button></main>;
  return <main className="customer-editor shop-shell">
- <header className="shop-top"><button className="shop-back" aria-label="Back to calendar types" disabled={busy} onClick={onBack}>‹</button><div><small>SK DIGITAL</small><strong>{title}</strong></div><span className="shop-year">{year}</span></header>
+ <header className="shop-top"><button className="shop-back" aria-label="Back to calendar types" disabled={busy} onClick={onBack}>‹</button><div><small>SK DIGITAL</small><strong>{title} · {format}-page</strong></div><span className="shop-year">{year}</span></header>
  <section className="shop-preview"><div className="shop-heading"><div><span className="shop-kicker">PERSONALISED FOR YOU</span><h1>{title}</h1></div><span className="shop-pill">Live preview</span></div>
- <div className="month-slider" onTouchStart={e=>{touch.current=[e.changedTouches[0].clientX,e.changedTouches[0].clientY]}} onTouchEnd={e=>{if(!touch.current)return;const dx=e.changedTouches[0].clientX-touch.current[0],dy=e.changedTouches[0].clientY-touch.current[1];if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.3)step(dx<0?1:-1);touch.current=null}}><Preview d={d} year={year} month={month} artwork={artwork} type={type}/></div>
- <div className="month-nav"><button className="secondary" aria-label="Previous month" onClick={()=>step(-1)}>‹</button><select aria-label="Preview month" value={month} onChange={e=>setMonth(Number(e.target.value))}>{months.map((m,i)=><option key={m} value={i}>{m}</option>)}</select><button className="secondary" aria-label="Next month" onClick={()=>step(1)}>›</button></div><div className="month-dots">{months.map((m,i)=><button key={m} className={i===month?'active':''} aria-label={m} onClick={()=>setMonth(i)}/>)}</div><p className="shop-caption">Swipe to explore all 12 months</p></section>
+ <div className="month-slider" onTouchStart={e=>{touch.current=[e.changedTouches[0].clientX,e.changedTouches[0].clientY]}} onTouchEnd={e=>{if(!touch.current)return;const dx=e.changedTouches[0].clientX-touch.current[0],dy=e.changedTouches[0].clientY-touch.current[1];if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.3)step(dx<0?1:-1);touch.current=null}}><Preview d={d} year={year} month={month} artwork={artwork} type={type} format={format}/></div>
+ <div className="month-nav"><button className="secondary" aria-label="Previous month" onClick={()=>step(-1)}>‹</button><select aria-label="Preview month" value={month} onChange={e=>setMonth(Number(e.target.value))}>{labels.map((m,i)=><option key={m} value={i}>{m}</option>)}</select><button className="secondary" aria-label="Next month" onClick={()=>step(1)}>›</button></div><div className="month-dots">{labels.map((m,i)=><button key={m} className={i===month?'active':''} aria-label={m} onClick={()=>setMonth(i)}/>)}</div><p className="shop-caption">Swipe to explore all calendar sides</p></section>
  <section className="shop-card"><div className="shop-heading"><div><span className="shop-kicker">MAKE IT YOURS</span><h2>Personalisation</h2></div></div>
  <button className="shop-edit" onClick={()=>open('header')}><span className="shop-icon">H</span><span><strong>Centre & header</strong><small>{d.headerMode==='blank'?'Blank header':localized(d,'centerName',d.headerLanguage||'en')}</small></span><b>›</b></button>
  <button className="shop-edit" onClick={()=>open('footer')}><span className="shop-icon">F</span><span><strong>School & footer</strong><small>{d.footerMode==='blank'?'Blank footer':d.schools.length+' saved school'+(d.schools.length===1?'':'s')}</small></span><b>›</b></button></section>
