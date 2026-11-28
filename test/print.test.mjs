@@ -1,0 +1,5 @@
+
+import test from 'node:test';import assert from 'node:assert/strict';import {defaultPrint,printGeometry,buildItems,paginate,ratio} from '../lib/print.mjs';
+test('A3 landscape four up fits exactly within margins',()=>{const g=printGeometry(defaultPrint);assert.equal(g.w,420);assert.equal(g.h,297);assert.equal(g.capacity,4);assert.ok(g.gridW<=g.w-2*g.margin+1e-7);assert.ok(g.gridH<=g.h-2*g.margin+1e-7);assert.ok(Math.abs(g.itemW/g.itemH-ratio)<1e-10)});
+test('impossible size and crop margins rejected',()=>{assert.throws(()=>printGeometry({...defaultPrint,finishedW:400}));assert.throws(()=>printGeometry({...defaultPrint,crop:true}));});
+test('custom stock, separate schools, copies and pagination',()=>{const g=printGeometry({...defaultPrint,paper:'custom',customW:330,customH:480,copies:2});const c=[{id:'1',name:'A',details:{schools:[{name:'S1'},{name:'S2'}]}}];const i=buildItems(c,[0,1],'schools',g);assert.equal(i.length,8);assert.equal(i[4].details.schoolSelection,'1');assert.equal(paginate(i,g.capacity).length,2)});
