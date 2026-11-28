@@ -21,7 +21,7 @@ const translationAttempts=new Map();
 const pricesCollection=async()=> (await database()).collection('calendar_settings');
 async function getPrices(){const c=await pricesCollection();await c.updateOne({_id:'prices'},{$setOnInsert:{items:defaultPrices}},{upsert:true});return (await c.findOne({_id:'prices'})).items;}
 async function publishedFormats(){const saved=(await (await pricesCollection()).findOne({_id:'formats'}))?.published||{};return Object.fromEntries(formatKeys.map(key=>[key,saved[key]!==false]))}
-async function visibleFormats(id){const published=await publishedFormats();const docs=await (await artworkCollection()).find({scope:{$in:['default',id]},approved:true},{projection:{_id:1,approved:1}}).toArray();const centre=await (await centers()).findOne({_id:new ObjectId(id)},{projection:{hiddenFormats:1}});if(!centre)return [];return availableFormats(published,docs,id).filter(x=>!centre.hiddenFormats?.[designKey(x.type,x.format)])}
+async function visibleFormats(id){const published=await publishedFormats();const centre=await (await centers()).findOne({_id:new ObjectId(id)},{projection:{hiddenFormats:1}});if(!centre)return [];return availableFormats(published,centre.hiddenFormats||{})}
 async function isVisible(id,type,format){return (await visibleFormats(id)).some(x=>x.type===type&&x.format===format)}
 
 function validated(body){

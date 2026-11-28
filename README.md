@@ -40,3 +40,6 @@ Both table and wall offer 3 physical pages (6 sides, two months per side, upload
 
 ## Default visibility and bulk controls
 Approved complete calendar formats are visible by default unless explicitly hidden globally or for a centre. Admin /admin/visibility can set global visibility (including future centres), or bulk hide/show for all existing centres or selected centres. Global hiding takes precedence over centre-level show. Artwork still requires approval; missing/draft artwork is never automatically exposed. Existing explicit restrictions are retained.
+
+## Calendar selection independent of artwork
+All four format choices are visible by default unless explicitly hidden globally or for that centre. Customers can save details and submit an order request without approved artwork. Preview uses approved artwork only; missing artwork uses a clearly labelled sample (two-month layout for 3-page). Production printing still requires approved artwork. Existing explicit hide settings remain in force.
