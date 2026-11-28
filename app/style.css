@@ -23,3 +23,6 @@ body{font-family:Arial,"Noto Sans Devanagari","Mangal","Nirmala UI",sans-serif}
 .language-choice select{margin-top:4px}
 .calendar[lang=hi] .month{font-size:3.6cqw}
 @media print{.calendar .fit-box{overflow:hidden}}
+
+.calendar .header-entry+.header-entry{margin-top:.18em}
+.calendar .brandtext.multiple .fit-inner{font-size:2.7cqw}

@@ -12,3 +12,6 @@ WA Link opens WhatsApp or WhatsApp Web with the recipient and private calendar U
 
 ## Footer and language
 Each centre can save up to ten school entries, choose one or all, reuse centre details, or leave the footer blank. Existing single-school records migrate on read. English/Hindi selector controls editor labels and calendar month/day labels; customer-entered Unicode text is preserved (no automatic translation or transliteration). Use the device's Hindi keyboard. Header and footer text are measured and scaled to their available space, with bundled Devanagari font. Selecting many schools may make print text small; preview before printing.
+
+## Header options
+The editable top-right branding area can show the imported centre, one or all of up to ten separately saved centre/school entries, or remain blank. The original shared round logo is shown when uploaded and the header is not blank. Header and footer selection are independent. Fixed MKCL art and year remain unchanged; the measured text fit and Hindi support apply to both regions.
