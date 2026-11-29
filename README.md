@@ -46,3 +46,6 @@ All four format choices are visible by default unless explicitly hidden globally
 
 ## Customer storefront and additional products
 Private links open a personalised product catalogue with direct calendar format previews and additional products managed at /admin/products. Additional products support preview images, descriptions, package pricing, visibility and recorded WhatsApp order requests; calendar-specific header/footer editing remains on calendar products. Customer preview context menu, image dragging and selection are disabled, and the page is covered on visibility loss or detectable PrintScreen. Ordinary browser pages cannot reliably prevent OS screenshots, screen recording or extraction of rendered images. Admin artwork remains unchanged.
+
+## Real artwork loading and service links
+The storefront and customer previews fetch only approved uploaded artwork and wait for image decoding before revealing it; missing art has a neutral unavailable state rather than generated samples. Skeletons appear while catalogue or images load. Admin catalogue supports external HTTPS project links with no price packages. Links open in a separate tab without the private centre token; do not publish admin-only URLs. No hosting plans or services are modified by this feature.

@@ -20,7 +20,7 @@ function details(doc,type='table'){return normalizeDetails({...baseline(doc.sour
 function cleanTranslations(v,fields){const out={};for(const lang of ['hi','mr']){const row={};for(const [key,max] of Object.entries(fields)){const value=clean(v?.[lang]?.[key],max);if(value)row[key]=value}if(Object.keys(row).length)out[lang]=row}return out}
 const translationAttempts=new Map();
 const productsCollection=async()=> (await database()).collection('calendar_products');
-const productView=p=>({id:String(p._id),name:p.name,description:p.description,packages:p.packages,visible:p.visible,hasImage:!!p.hasImage});
+const productView=p=>({id:String(p._id),name:p.name,description:p.description,externalUrl:p.externalUrl||'',packages:p.packages,visible:p.visible,hasImage:!!p.hasImage});
 const pricesCollection=async()=> (await database()).collection('calendar_settings');
 async function getPrices(){const c=await pricesCollection();await c.updateOne({_id:'prices'},{$setOnInsert:{items:defaultPrices}},{upsert:true});return (await c.findOne({_id:'prices'})).items;}
 async function publishedFormats(){const saved=(await (await pricesCollection()).findOne({_id:'formats'}))?.published||{};return Object.fromEntries(formatKeys.map(key=>[key,saved[key]!==false]))}
