@@ -1,5 +1,6 @@
 import {NextResponse} from 'next/server';
 import {ObjectId} from 'mongodb';
+import {trustedStoreOrigin,verifyCalendarSession,loginCalendarAccount} from '../../../lib/shared-admin.mjs';
 import {readImportSheet} from '../../../lib/import-sheet.mjs';
 import sharp from 'sharp';
 import {defaultPrices,quoteOrder,orderMessage} from '../../../lib/orders.mjs';
@@ -68,10 +69,32 @@ async function artworkFor(id,month,preview,type='table',format='6',approvedOnly=
 }
 function validMonth(v){return v==='all'||/^(?:[0-9]|1[01])$/.test(v||'')}
 
+function setAdminSession(res,token,expiresAt){
+ const maxAge=Math.min(28800,Math.max(1,Math.floor((expiresAt-Date.now())/1000)));
+ res.cookies.set('sk_admin',token,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'strict',path:'/',maxAge});return res;
+}
 async function handler(req,context){const {action}=await context.params;const path=action.join('/');const method=req.method;try{
+ if(path==='admin/sso'&&method==='POST'){
+  if(!trustedStoreOrigin(req.headers.get('origin')))return fail('Invalid sign-in origin.',403);
+  if(!req.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded'))return fail('Invalid sign-in request.',400);
+  const token=(await req.formData()).get('token'),session=await verifyCalendarSession(token);
+  if(!session)return fail('Calendar session expired. Sign in at sanjusk.in again.',401);
+  const res=new NextResponse(null,{status:303,headers:{Location:'/admin','Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
+  return setAdminSession(res,token,session.expiresAt);
+ }
  if(method!=='GET'&&req.headers.get('x-sk-action')!=='1')return fail('Invalid request.',403);
  if(method!=='GET'&&req.headers.get('origin')&&req.headers.get('origin')!==publicOrigin(req))return fail('Invalid origin.',403);
- if(path==='admin/login'&&method==='POST'){if(!process.env.ADMIN_PASSWORD||process.env.ADMIN_PASSWORD.length<12)return fail('Admin password not configured.',503);const ip=(req.headers.get('x-forwarded-for')||'local').split(',').at(-1).trim();const now=Date.now();if(attempts.size>10000)attempts.clear();let a=attempts.get(ip);if(!a||a.until<now){a={count:0,until:now+15*60*1000};attempts.set(ip,a)}if(a.count>=10)return fail('Too many attempts. Try again later.',429);const {password}=await req.json();if(!equal(password,process.env.ADMIN_PASSWORD)){a.count++;return fail('Incorrect password.',401)}attempts.delete(ip);const res=reply({ok:true});res.cookies.set('sk_admin',adminCookie(),{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'strict',path:'/',maxAge:28800});return res}
+ if(path==='admin/login'&&method==='POST'){
+  const ip=(req.headers.get('x-forwarded-for')||'local').split(',').at(-1).trim(),now=Date.now();
+  if(attempts.size>10000)attempts.clear();let a=attempts.get(ip);if(!a||a.until<now){a={count:0,until:now+15*60*1000};attempts.set(ip,a)}if(a.count>=10)return fail('Too many attempts. Try again later.',429);a.count++;
+  const {username,password}=await req.json();
+  if(!username&&process.env.CALENDAR_LEGACY_ADMIN_LOGIN==='true'&&process.env.ADMIN_PASSWORD?.length>=12&&equal(password,process.env.ADMIN_PASSWORD)){
+   attempts.delete(ip);return setAdminSession(reply({ok:true}),adminCookie(),now+28800000);
+  }
+  const session=await loginCalendarAccount(username,password);
+  if(!session)return fail('Incorrect SK admin credentials or insufficient permissions.',401);
+  attempts.delete(ip);return setAdminSession(reply({ok:true}),session.token,session.expiresAt);
+ }
  if(path==='customer/formats'&&method==='GET'){const doc=await customer(req.headers.get('authorization')?.replace(/^Bearer /,''));if(!doc)return fail('Invalid private link.',401);const products=await (await productsCollection()).find({visible:true},{projection:{image:0}}).sort({createdAt:1}).limit(100).toArray();return reply({formats:await visibleFormats(String(doc._id)),centreName:doc.source.name,prices:await getPrices(),products:products.map(productView)})}
  if(path==='customer/product-image'&&method==='GET'){if(!await customer(req.headers.get('authorization')?.replace(/^Bearer /,'')))return fail('Invalid private link.',401);const id=req.nextUrl.searchParams.get('id');if(!id||!ObjectId.isValid(id))return fail('Invalid product.');const p=await (await productsCollection()).findOne({_id:new ObjectId(id),visible:true},{projection:{image:1}});if(!p?.image)return new NextResponse(null,{status:204});return new NextResponse(Buffer.isBuffer(p.image)?p.image:p.image.buffer,{headers:{'Content-Type':'image/jpeg','Cache-Control':'private, no-store'}})}
  if(path==='customer/product-order'&&method==='POST'){const doc=await customer(req.headers.get('authorization')?.replace(/^Bearer /,''));if(!doc)return fail('Invalid private link.',401);const body=await req.json();if(typeof body?.id!=='string'||!ObjectId.isValid(body.id))return fail('Invalid product.');const product=await (await productsCollection()).findOne({_id:new ObjectId(body.id),visible:true},{projection:{image:0}});if(!product)return fail('Product unavailable.',404);let slab;try{slab=productQuote(product,body)}catch(e){return fail(e.message,409)}const ref='SK-'+randomUUID().slice(0,8).toUpperCase();const note=clean(body.note,300);const order={ref,centreId:String(doc._id),centreName:doc.source.name,centreCode:doc.source.code||'',phone:doc.source.phone,type:'product',productId:body.id,productName:product.name,items:[{target:'centre',name:product.name,...slab}],qty:slab.qty,total:slab.price,note,createdAt:new Date(),status:'requested'};await (await database()).collection('calendar_orders').insertOne(order);return reply({ref,url:'https://wa.me/919372333633?text='+encodeURIComponent(['Hello SK Digital, I would like to order: '+product.name,'Order reference: '+ref,'Centre: '+doc.source.name,'Quantity: '+slab.qty+' pcs','Total: Rs. '+slab.price,note?'Notes: '+note:'','Please confirm my order.'].filter(Boolean).join('\n'))})}
@@ -87,7 +110,7 @@ async function handler(req,context){const {action}=await context.params;const pa
  if(!result.ok)return fail('Translation service unavailable. Enter the spelling manually.',502);const data=await result.json();const translations=data.data?.translations?.map(x=>x.translatedText);if(!Array.isArray(translations)||translations.length!==texts.length)return fail('Translation failed.',502);return reply({translations});
  }
  if(path==='customer'){const doc=await customer(req.headers.get('authorization')?.replace(/^Bearer /,''));if(!doc)return fail('This private link is invalid or has been revoked. Contact SK Digital.',401);const type=calendarType(req.nextUrl.searchParams.get('type')),format=formatOf(req.nextUrl.searchParams.get('format'));if(!await isVisible(String(doc._id),type,format))return fail('Design not published.',403);const key=type==='wall'?'wallDetails':'details',stamp=type==='wall'?'wallUpdatedAt':'updatedAt';if(method==='GET')return reply({details:details(doc,type),year:year()});if(method==='PUT'||method==='DELETE'){let d;try{d=method==='DELETE'?baseline(doc.source):validated(await req.json())}catch(e){return fail(e.message)}const c=await centers();const r=await c.updateOne({_id:doc._id,linkVersion:doc.linkVersion||0},method==='DELETE'?{$unset:{[key]:'',[stamp]:''}}:{$set:{[key]:d,[stamp]:new Date()}});if(!r.matchedCount)return fail('Link revoked.',401);return reply({details:d})}return fail('Method not allowed.',405)}
- if(!path.startsWith('admin/')||!isAdmin(req))return fail('Administrator sign-in required.',401);
+ if(!path.startsWith('admin/')||!await isAdmin(req))return fail('Administrator sign-in required.',401);
  if(path==='admin/logout'&&method==='POST'){const res=reply({ok:true});res.cookies.set('sk_admin','',{path:'/',maxAge:0,httpOnly:true,sameSite:'strict',secure:process.env.NODE_ENV==='production'});return res}
  const c=await centers();
  if(path==='admin/products'&&method==='GET'){const rows=await (await productsCollection()).find({},{projection:{image:0}}).sort({createdAt:1}).limit(100).toArray();return reply({products:rows.map(productView)})}
